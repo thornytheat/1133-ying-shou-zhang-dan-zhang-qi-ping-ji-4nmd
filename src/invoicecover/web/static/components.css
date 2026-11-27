@@ -51,3 +51,7 @@ td {min-width:54px;max-width:244px;overflow-wrap:anywhere;}
 .skip:focus {transform:none;}
 
 .chart svg {border-block:1px dashed var(--border);} .series-line{stroke-width:4;} .chart-dot{fill:var(--accent);} .chart-caption{font-family:monospace;}
+
+.revision h3 {font-size:.98rem;margin:14px 0 6px;color:var(--muted);}
+#revision-rows td:nth-child(2) {font-weight:700;}
+#revision-rows tbody tr {background:color-mix(in srgb,var(--accent) 4%,transparent);}

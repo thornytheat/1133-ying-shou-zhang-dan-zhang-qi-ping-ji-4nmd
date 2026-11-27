@@ -194,11 +194,49 @@ byId('export').addEventListener('click', () => {
 });
 byId('print')?.addEventListener('click', () => window.print());
 
+const revisionLabels = {
+    '经销商': '经销商', '更正状态': '更正状态', '原处置': '原处置', '重评处置': '重评处置',
+    '当前有效处置': '当前有效处置', '处置效力': '处置效力',
+    '未结差异（元）': '未结差异（元）', '逾期差异（元）': '逾期差异（元）',
+    '原逾期概率': '原逾期概率', '现逾期概率': '现逾期概率', '依据': '依据', '凭证': '凭证',
+};
+
+function renderRevision(payload) {
+    byId('revision-panel').hidden = false;
+    byId('revision-summary').textContent = `${payload.summary} · 评分卡 ${payload.评分卡}`;
+    const touched = payload.records.filter((row) => row['更正状态'] !== '未触及');
+    renderTable(byId('revision-rows'), touched, revisionLabels);
+    renderTable(byId('revision-deferred'), payload.deferred);
+}
+
+byId('revise').addEventListener('click', async () => {
+    const button = byId('revise');
+    button.disabled = true;
+    announce('正在执行复核单更正');
+    try {
+        const response = await fetch('/api/revision', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({batch_ref: 'COR-2026-09-A'}),
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            throw new Error(error?.message || `更正失败（${response.status}）`);
+        }
+        renderRevision(await response.json());
+        announce('复核单更正已登记');
+    } catch (error) {
+        announce(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+});
+
 (async () => {
     try {
         render(await getResult('/api/overview'));
         announce('样例已就绪');
         byId('submit').disabled = false;
+        byId('revise').disabled = false;
     } catch (error) {
         announce(error.message, true);
     }

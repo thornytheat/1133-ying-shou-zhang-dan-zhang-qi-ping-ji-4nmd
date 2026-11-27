@@ -12,6 +12,7 @@ AI/ML / 传统ML
 | M4 账期建模 | 账期建模 | 时序逻辑回归、保序校准和分布外拦截 | `src/invoicecover/term_scorecard/contracts.py` `src/invoicecover/term_scorecard/engine.py` `src/invoicecover/term_scorecard/service.py` | `tests/test_term_scorecard.py` |
 | M5 账期裁定 | 账期裁定 | 按复核优先级排序，逐席守恒 | `src/invoicecover/credit_terms/contracts.py` `src/invoicecover/credit_terms/engine.py` `src/invoicecover/credit_terms/service.py` | `tests/test_credit_terms.py` |
 | M6 回款复盘 | 回款复盘 | 校准分布 PSI 与逐账单金额复核 | `src/invoicecover/collection_vintage/contracts.py` `src/invoicecover/collection_vintage/engine.py` `src/invoicecover/collection_vintage/service.py` | `tests/test_collection_vintage.py` |
+| M7 复核更正 | 复核单更正 | 截止日隔离、冻结评分卡重评、引用锁定与版本流水 | `src/invoicecover/review_revision/contracts.py` `src/invoicecover/review_revision/engine.py` `src/invoicecover/review_revision/service.py` | `tests/test_review_revision.py` |
 
 ## 边界与证据
 
@@ -27,3 +28,8 @@ AI/ML / 传统ML
 | TRAP-44 | 相邻校准组违序 | 产生错误的业务记录或评分 | PAV 合并并计算 ECE | `src/invoicecover/term_scorecard/engine.py` | `tests/test_term_scorecard.py::test_isotonic_repairs_reversed_probability_order` |
 | TRAP-42 | 追加未来观测 | 产生错误的业务记录或评分 | 历史模型权重不变 | `src/invoicecover/term_scorecard/engine.py` | `tests/test_term_scorecard.py::test_calibration_data_never_changes_training_weights` |
 | TRAP-19 | 超期及高分同时触发 | 产生错误的业务记录或评分 | 先敞口再高分，次序确定 | `src/invoicecover/credit_terms/engine.py` | `tests/test_credit_terms.py::test_competing_rules_keep_conservative_priority_independent_of_input_order` |
+| TRAP-61 | 用新评分卡重释旧结论 | 更正口径漂移、结论不可追溯 | 冻结交付时评分卡与政策，仅在原卡上重评 | `src/invoicecover/review_revision/engine.py` | `tests/test_review_revision.py::test_correction_uses_frozen_scorecard_identity` |
+| TRAP-62 | 已引用结论被撤回 | 开票或合同依据失效 | 引用户只登记差异，当前有效处置保持原结论 | `src/invoicecover/review_revision/engine.py` | `tests/test_review_revision.py::test_referenced_flip_only_registers_difference_and_keeps_original` |
+| TRAP-63 | 截止日后凭证计入本期 | 未结与逾期被提前改变 | 截止日后到账/入账凭证顺延下期 | `src/invoicecover/review_revision/engine.py` | `tests/test_review_revision.py::test_post_cutoff_documents_are_deferred_to_next_period` |
+| TRAP-64 | 同批更正重复入账 | 撤回流水被污染、金额重复抵扣 | 批次指纹幂等，重跑不重复写版本 | `src/invoicecover/review_revision/engine.py` | `tests/test_review_revision.py::test_rerun_same_bundle_does_not_duplicate_ledger_entries` |
+| TRAP-65 | 旧版本账单覆盖已交付结论 | 历史结论被静默改写 | 更正账单版本号必须递增，否则拒绝 | `src/invoicecover/review_revision/engine.py` | `tests/test_review_revision.py::test_stale_revision_cannot_overwrite_delivered_bill` |

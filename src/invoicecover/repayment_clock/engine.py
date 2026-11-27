@@ -71,10 +71,36 @@ def reconcile(bills, rows, as_of):
     if len(book) != len(bills):
         raise ValueError("重复账单")
     transfers, held = visible_transfers(rows, as_of)
+    return reconcile_transfers(bills, transfers, held, as_of)
+
+
+def reconcile_transfers(bills, transfers, held=(), as_of=None):
+    """对已解析的回单对象执行同一套逐分抵扣，供更正重评复用。
+
+    与 ``reconcile`` 共用截止日可见性：到账或入账晚于截止日的回单一律进暂挂，
+    保证 CSV 路径与对象路径在同一截止日下逐分一致。
+    """
+    book = {bill.number: bill for bill in bills}
+    if len(book) != len(bills):
+        raise ValueError("重复账单")
+    if as_of is None:
+        as_of = max(item.recorded for item in transfers)
     by_invoice = defaultdict(list)
+    custody = list(held)
     for transfer in transfers:
-        if transfer.invoice not in book:
-            held.append(
+        if transfer.recorded > as_of or transfer.happened > as_of:
+            custody.append(
+                CashEntry(
+                    transfer.receipt,
+                    transfer.invoice,
+                    0,
+                    transfer.cents,
+                    CashDisposition.LATE_POST,
+                    transfer.happened,
+                )
+            )
+        elif transfer.invoice not in book:
+            custody.append(
                 CashEntry(
                     transfer.receipt,
                     transfer.invoice,
@@ -118,7 +144,7 @@ def reconcile(bills, rows, as_of):
         )
     return CashBook(
         tuple(statements),
-        tuple(sorted(held, key=lambda item: (item.receipt, item.flag, item.suspense))),
+        tuple(sorted(custody, key=lambda item: (item.receipt, item.flag, item.suspense))),
     )
 
 

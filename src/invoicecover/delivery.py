@@ -12,6 +12,7 @@ from werkzeug.exceptions import BadRequest, RequestEntityTooLarge, UnsupportedMe
 
 from .pipeline import run
 from .batch_controls import annotate
+from .revision_session import CorrectionSession
 
 MODULES = (
     ("invoice_cutoff", "账单归户"),
@@ -29,6 +30,16 @@ application.json.sort_keys = False
 application.json.sort_keys = False
 _initial_snapshot = None
 _initial_lock = Lock()
+_revision_session = None
+_revision_lock = Lock()
+
+
+def revision_session():
+    global _revision_session
+    with _revision_lock:
+        if _revision_session is None:
+            _revision_session = CorrectionSession()
+        return _revision_session
 
 
 def snapshot(capacity=None):
@@ -104,6 +115,23 @@ def stage_evidence(module):
     return jsonify(run_id=result["run_id"], **result["stages"][positions[module]])
 
 
+@application.post("/api/revision")
+def revise_review_sheet():
+    try:
+        body = request.get_json()
+        if not isinstance(body, dict) or set(body) != {"batch_ref"}:
+            raise ValueError("请提交仅包含 batch_ref 的 JSON 对象")
+        batch_ref = body["batch_ref"]
+        if type(batch_ref) is not str or not 1 <= len(batch_ref.strip()) <= 40:
+            raise ValueError("批次编号长度需在 1 到 40 之间")
+    except (BadRequest, UnsupportedMediaType, ValueError):
+        return jsonify(
+            code="INVALID_REVISION", message="请提供有效的更正批次编号"
+        ), 400
+    evidence = revision_session().apply(batch_ref=batch_ref.strip())
+    return jsonify(evidence)
+
+
 @application.errorhandler(RequestEntityTooLarge)
 def request_too_large(_error):
     return jsonify(code="REQUEST_TOO_LARGE", message="请求内容超出 8 KiB"), 413
@@ -115,6 +143,9 @@ def main():
     evaluate = commands.add_parser("evaluate", help="执行本地样例并输出业务证据")
     evaluate.add_argument("--capacity", type=int)
     evaluate.add_argument("--output", type=Path)
+    revise = commands.add_parser("revise", help="对已交付复核单执行本期更正")
+    revise.add_argument("--batch-ref", required=True, help="更正批次登记编号")
+    revise.add_argument("--output", type=Path)
     serve = commands.add_parser("serve", help="启动浏览服务")
     serve.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
@@ -123,6 +154,18 @@ def main():
 
         initial_snapshot()
         serve_wsgi(application, host="0.0.0.0", port=args.port)
+        return
+    if args.command == "revise":
+        payload = json.dumps(
+            revision_session().apply(batch_ref=args.batch_ref.strip()),
+            ensure_ascii=False,
+            indent=2,
+            allow_nan=False,
+        )
+        if args.output:
+            args.output.write_text(payload + "\n", encoding="utf-8")
+        else:
+            print(payload)
         return
     try:
         capacity = parse_capacity(args.capacity) if args.capacity is not None else None

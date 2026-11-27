@@ -25,6 +25,7 @@
         <form id="scenario" class="scenario">
           <label for="capacity">账期复核名额（户）<input id="capacity" placeholder="输入额度" required type="number" min="1" max="100" step="1" inputmode="numeric"></label>
           <button id="submit" class="primary" type="submit" disabled>重算账期</button>
+          <button class="quiet" id="revise" type="button" disabled>执行更正</button>
           <button class="quiet" id="export" type="button" disabled>导出</button>
         </form>
       </header>
@@ -42,6 +43,12 @@
           <div class="panel-heading"><h2 id="decision-heading">账期复核单</h2><p id="row-count"></p>
           <input id="row-filter" type="search" autocomplete="off" aria-label="筛选记录" placeholder="筛选记录"></div>
           <div id="rows" class="table-scroll" tabindex="0" role="region" aria-label="账期复核单"></div>
+        </section>
+        <section id="revision-panel" class="panel revision" aria-labelledby="revision-heading" hidden>
+          <div class="panel-heading"><h2 id="revision-heading">复核单更正</h2><p id="revision-summary"></p></div>
+          <div id="revision-rows" class="table-scroll" tabindex="0" role="region" aria-label="逐户更正结果"></div>
+          <h3>顺延下期凭证</h3>
+          <div id="revision-deferred" class="table-scroll" tabindex="0" role="region" aria-label="截止日后凭证"></div>
         </section>
       </div>
       <footer class="statusbar">

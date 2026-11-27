@@ -8,7 +8,7 @@
 docker compose up --build -d
 ```
 
-打开 `http://127.0.0.1:18212/` 查看账期复核单。左侧六个入口可展开运行证据。调整「账期复核名额（户）」，点击「重算账期」比较处置结果。结束后执行 `docker compose down --remove-orphans`。
+打开 `http://127.0.0.1:18212/` 查看账期复核单。左侧六个入口可展开运行证据。调整「账期复核名额（户）」，点击「重算账期」比较处置结果。复核单交付后收到迟到回单或账单更正时，点击「执行更正」在同一张复核单上查看逐户更正状态、当前有效处置与差异。结束后执行 `docker compose down --remove-orphans`。
 
 ## 独立业务模块
 
@@ -18,16 +18,21 @@ docker compose up --build -d
 - 账期建模 `term_scorecard`
 - 账期裁定 `credit_terms`
 - 回款复盘 `collection_vintage`
+- 复核更正 `review_revision`
 
 ## 查看运行结果
 
 - `GET /api/overview` 返回默认运行及其指纹。
 - `POST /api/scenario` 接收 `{"capacity": 3}`。入口接受 1–100 的整数，应用样例时使用该业务额度。
 - `GET /api/stages/collection_vintage` 查看该环节的独立证据，支持 `?capacity=3`。
+- `POST /api/revision` 接收 `{"batch_ref": "COR-2026-09-A"}`，在冻结的交付评分卡上重评，逐户返回撤回重发、差异登记、维持与顺延结果；同一批次重跑幂等。
 
 ```sh
 docker compose exec -T app python -m invoicecover.delivery evaluate --capacity 3
+docker compose exec -T app python -m invoicecover.delivery revise --batch-ref COR-2026-09-A
 docker compose exec -T app pytest -q
 ```
+
+更正样例凭证位于 `sample_data/september_correction_invoices.csv`、`sample_data/september_correction_receipts.csv`，引用锁定名单见 `sample_data/september_referenced_decisions.csv`。截止日后才到账或入账的凭证在结果中顺延下期。
 
 数据和模型约定见 [业务契约](docs/SPEC.md)。模块、例外规则与验证入口见 [业务深度](docs/DEPTH.md)。

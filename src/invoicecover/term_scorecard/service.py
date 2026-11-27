@@ -3,7 +3,12 @@ from .engine import calibrate, diagnostics, fit, isotonic, logistic, predict
 
 
 def evaluate_book(model: ModelFit, debtors):
-    return tuple(predict(model.card, debt) for debt in debtors)
+    return evaluate_with_card(model.card, debtors)
+
+
+def evaluate_with_card(card, debtors):
+    """用指定评分卡（通常是交付时冻结的卡）推理，不为更正重新拟合。"""
+    return tuple(predict(card, debt) for debt in debtors)
 
 
 def evidence(model: ModelFit):

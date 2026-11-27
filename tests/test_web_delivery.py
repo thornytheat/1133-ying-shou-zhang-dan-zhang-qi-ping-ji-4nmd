@@ -52,3 +52,34 @@ def test_large_request_returns_structured_error():
     )
     assert response.status_code == 413
     assert response.get_json()["code"] == "REQUEST_TOO_LARGE"
+
+
+def test_revision_endpoint_returns_per_debtor_corrections():
+    client = application.test_client()
+    response = client.post("/api/revision", json={"batch_ref": "COR-2026-09-A"})
+    assert response.status_code == 200
+    payload = response.get_json()
+    statuses = {row["经销商"]: row for row in payload["records"]}
+    assert statuses["灵石代理"]["更正状态"] == "差异登记"
+    # 已被引用的户原结论保持有效，重评结论仅登记
+    assert statuses["灵石代理"]["当前有效处置"] == "保留原账期"
+    assert statuses["灵石代理"]["重评处置"] == "待下班复核"
+    assert statuses["海西配件"]["更正状态"] == "撤回重发"
+    assert {row["编号"] for row in payload["deferred"]} == {"BX-15-1", "RC-21-1"}
+    assert payload["评分卡"]
+
+
+def test_revision_endpoint_is_idempotent_on_rerun():
+    client = application.test_client()
+    first = client.post("/api/revision", json={"batch_ref": "COR-2026-09-A"}).get_json()
+    second = client.post("/api/revision", json={"batch_ref": "COR-2026-09-A"}).get_json()
+    assert second["fingerprints"]["ledger_entries"] == first["fingerprints"]["ledger_entries"]
+    assert second["records"] == first["records"]
+
+
+def test_revision_endpoint_rejects_malformed_batch_ref():
+    client = application.test_client()
+    for body in ({}, {"batch_ref": 1}, {"batch_ref": ""}, {"batch_ref": "ok", "x": 1}):
+        response = client.post("/api/revision", json=body)
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "INVALID_REVISION"
